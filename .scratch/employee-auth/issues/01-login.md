@@ -6,7 +6,7 @@ Read the spec (`.scratch/employee-auth/spec.md`), ADR-0002 and ADR-0003 first.
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** done
 
 - [ ] `Employee` is Django's user model, as ADR-0002 describes. `auth` and `contenttypes` are installed; `admin` and `sessions` are not.
 - [ ] A command creates an employee. It reads the password from a hidden prompt, never from an argument.
