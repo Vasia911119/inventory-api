@@ -6,7 +6,7 @@ Read the spec (`.scratch/employee-auth/spec.md`) and ADR-0002 first.
 
 **Blocked by:** 02 (Require authentication by default and log out)
 
-**Status:** ready-for-agent
+**Status:** done
 
 - [ ] A command changes an employee's password and ends all of their sessions. The old password no longer works, and the new one does.
 - [ ] This command replaces Django's own `changepassword` under the same name, because Django's version leaves sessions alive.
