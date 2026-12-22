@@ -1,7 +1,6 @@
 import hashlib
 
 from django.contrib.auth import authenticate
-from django.contrib.auth.models import update_last_login
 from rest_framework import serializers, status
 from rest_framework.decorators import (
     api_view,
@@ -76,15 +75,15 @@ def login(request):
     serializer = LoginSerializer(data=request.data)
     serializer.is_valid(raise_exception=True)
     employee = authenticate(request, **serializer.validated_data)
-    if employee is None:
+    started = Session.start(employee) if employee is not None else None
+    if started is None:
         # Not AuthenticationFailed: without authentication classes, the
         # framework would turn it into a 403.
         return Response(
             {"detail": "Incorrect username or password."},
             status=status.HTTP_401_UNAUTHORIZED,
         )
-    update_last_login(None, employee)
-    session, token = Session.start(employee)
+    session, token = started
     return Response({"token": token, "expires_at": session.expires_at})
 
 

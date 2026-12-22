@@ -2,8 +2,10 @@ import hashlib
 from datetime import UTC, datetime, timedelta
 
 import pytest
+from django.core.management import call_command
 from django.db import connection
 
+from employees import views
 from employees.models import Session
 
 
@@ -45,6 +47,30 @@ def test_unknown_username_and_wrong_password_give_the_same_401(create_employee, 
     assert unknown_username.status_code == wrong_password.status_code
     assert unknown_username.json() == wrong_password.json()
     assert unknown_username.headers == wrong_password.headers
+
+
+@pytest.mark.parametrize("command", ["changepassword", "deactivateemployee"])
+def test_command_that_runs_during_a_login_stops_it(
+    create_employee, run_with_password, login, monkeypatch, command
+):
+    """The command runs after the password check, before the session starts."""
+    create_employee("anna")
+    authenticate = views.authenticate
+
+    def authenticate_then_run_command(*args, **kwargs):
+        employee = authenticate(*args, **kwargs)
+        if command == "changepassword":
+            run_with_password(command, "anna", "another-horse-battery")
+        else:
+            call_command(command, "anna")
+        return employee
+
+    monkeypatch.setattr(views, "authenticate", authenticate_then_run_command)
+
+    response = login("anna")
+
+    assert response.status_code == 401
+    assert response.json() == {"detail": "Incorrect username or password."}
 
 
 def test_spaces_around_the_password_matter(create_employee, login):

@@ -11,14 +11,6 @@ def assert_unauthorized(response):
     assert response.json().keys() == {"detail"}
 
 
-@pytest.fixture
-def logout(client):
-    def post(token):
-        return client.post("/logout", headers={"Authorization": f"Bearer {token}"})
-
-    return post
-
-
 def test_missing_token_gives_401(client):
     assert_unauthorized(client.post("/logout"))
 
@@ -47,7 +39,7 @@ def test_expired_token_gives_401(create_employee, login, logout, settings):
 def test_token_of_a_deactivated_employee_gives_401(create_employee, login, logout):
     create_employee("anna")
     token = login("anna").json()["token"]
-    # There is no command that deactivates an employee yet.
+    # Not with the command: it would also end the session, which hides this check.
     Employee.objects.filter(username="anna").update(is_active=False)
 
     assert_unauthorized(logout(token))

@@ -7,13 +7,21 @@ PASSWORD = "correct-horse-battery"
 
 
 @pytest.fixture
-def create_employee(db, monkeypatch):
-    """Run the createemployee command, typing the password at its prompts."""
+def run_with_password(db, monkeypatch):
+    """Run a management command, typing the password at its prompts."""
 
-    def create(username, password=PASSWORD, repeated=None):
+    def run(command, username, password=PASSWORD, repeated=None):
         answers = iter([password, password if repeated is None else repeated])
         monkeypatch.setattr(getpass, "getpass", lambda prompt: next(answers))
-        call_command("createemployee", username)
+        call_command(command, username)
+
+    return run
+
+
+@pytest.fixture
+def create_employee(run_with_password):
+    def create(username, password=PASSWORD, repeated=None):
+        run_with_password("createemployee", username, password, repeated)
 
     return create
 
@@ -27,5 +35,13 @@ def login(client):
             content_type="application/json",
             **extra,
         )
+
+    return post
+
+
+@pytest.fixture
+def logout(client):
+    def post(token):
+        return client.post("/logout", headers={"Authorization": f"Bearer {token}"})
 
     return post

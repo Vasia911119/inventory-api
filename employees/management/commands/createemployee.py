@@ -1,9 +1,7 @@
-import getpass
-
-from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError
 from django.core.management.base import BaseCommand, CommandError
 
+from employees.management.helpers import prompt_for_password
 from employees.models import Employee
 
 
@@ -17,12 +15,8 @@ class Command(BaseCommand):
         employee = Employee(username=options["username"])
         try:
             employee.full_clean(exclude=["password"])
-            password = getpass.getpass("Password: ")
-            validate_password(password, employee)
         except ValidationError as error:
             raise CommandError("\n".join(error.messages)) from error
-        if getpass.getpass("Password (again): ") != password:
-            raise CommandError("The passwords do not match.")
-        employee.set_password(password)
+        employee.set_password(prompt_for_password(employee))
         employee.save()
         self.stdout.write(self.style.SUCCESS(f"Employee {employee} created."))

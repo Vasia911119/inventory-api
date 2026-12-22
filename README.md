@@ -51,9 +51,18 @@ Invoke-RestMethod http://127.0.0.1:8000/health
 
 `GET /health` returns status 200 and `{"status": "ok"}`. It shows that the server is running; it does not check the database.
 
-## Create an employee
+## Manage employees
 
-There is no public registration. An administrator creates each employee on the server:
+There is no public registration. An administrator manages employees with commands on the server. In every command, letter case of the username does not matter.
+
+| Command | What it does |
+| --- | --- |
+| `createemployee` | Creates an employee |
+| `changepassword` | Sets a new password and ends all of the employee's sessions |
+| `deactivateemployee` | Takes away the employee's access and ends all of their sessions |
+| `activateemployee` | Gives a deactivated employee access again, with a new password |
+
+### Create an employee
 
 ```powershell
 .venv\Scripts\python manage.py createemployee anna
@@ -61,8 +70,34 @@ There is no public registration. An administrator creates each employee on the s
 
 The command asks for the password twice and does not show it.
 
-- A username contains only Latin letters, digits, `.`, `_` and `-`. Letter case does not matter.
+- A username contains only Latin letters, digits, `.`, `_` and `-`.
 - A password has at least 12 characters, is not a common password, and is not similar to the username and does not contain it.
+
+The commands below that set a password ask for it in the same way and follow the same rules. If the password is rejected, nothing changes.
+
+### Change a password
+
+```powershell
+.venv\Scripts\python manage.py changepassword anna
+```
+
+The old password and all of the employee's tokens stop working at once. This command replaces Django's own `changepassword`, which leaves sessions alive.
+
+### Deactivate an employee
+
+```powershell
+.venv\Scripts\python manage.py deactivateemployee anna
+```
+
+The employee cannot log in, and their tokens stop working from the next request. The employee stays in the database, and their username stays taken.
+
+### Activate an employee
+
+```powershell
+.venv\Scripts\python manage.py activateemployee anna
+```
+
+The employee can log in with the new password. Tokens from before the deactivation still do not work.
 
 ## Log in
 
@@ -79,7 +114,7 @@ $session = Invoke-RestMethod http://127.0.0.1:8000/login -Method Post -ContentTy
 | Case | Response |
 | --- | --- |
 | Correct credentials | `200` with `token` and `expires_at` (UTC) |
-| Unknown username or wrong password | `401` |
+| Unknown username, wrong password or deactivated employee | `401`, the same response in all cases |
 | Missing field | `400` |
 | Too many attempts | `429` |
 

@@ -37,6 +37,30 @@ class Employee(AbstractBaseUser):
     def normalize_username(cls, username):
         return username.lower()
 
+    # The methods below save only the fields they change. The employee may have
+    # been read long before, while the administrator was typing a password.
+
+    @transaction.atomic
+    def change_password(self, password):
+        """Set a new password and end all of the employee's sessions."""
+        self.set_password(password)
+        self.save(update_fields=["password"])
+        self.sessions.all().delete()
+
+    @transaction.atomic
+    def deactivate(self):
+        """Take away the employee's access and end all of their sessions."""
+        self.is_active = False
+        self.save(update_fields=["is_active"])
+        self.sessions.all().delete()
+
+    @transaction.atomic
+    def activate(self, password):
+        """Give the employee access again, with a new password."""
+        self.change_password(password)
+        self.is_active = True
+        self.save(update_fields=["is_active"])
+
 
 class Session(models.Model):
     employee = models.ForeignKey(
@@ -54,10 +78,21 @@ class Session(models.Model):
     def start(cls, employee):
         """Create a session and return it with its plain token.
 
+        Return None if the employee's password has changed or they have been
+        deactivated since `employee` was read. Checking a password is slow, so
+        this can happen during a login, and the session must not outlive it.
+
         Only the hash is stored, so the token cannot be read again later.
         The employee's expired sessions are deleted.
         """
         now = timezone.now()
+        # An update, not a read: it locks the row (in SQLite, the database), so
+        # that neither can change before the session is saved.
+        unchanged = Employee.objects.filter(
+            pk=employee.pk, password=employee.password, is_active=True
+        ).update(last_login=now)
+        if not unchanged:
+            return None
         employee.sessions.filter(expires_at__lte=now).delete()
         token = secrets.token_urlsafe(32)
         session = cls.objects.create(
