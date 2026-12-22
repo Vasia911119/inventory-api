@@ -1,4 +1,5 @@
 import os
+from datetime import timedelta
 from pathlib import Path
 
 from django.core.exceptions import ImproperlyConfigured
@@ -23,9 +24,12 @@ ALLOWED_HOSTS = [
     if host.strip()
 ]
 
-# Django's auth, admin, sessions and contenttypes apps are left out on purpose:
-# see docs/adr/0001-no-django-auth-in-skeleton.md.
+# Django's admin and sessions apps are left out on purpose:
+# see docs/adr/0002-employee-as-user-model.md.
 INSTALLED_APPS = [
+    "employees",
+    "django.contrib.auth",
+    "django.contrib.contenttypes",
     "rest_framework",
     "health",
 ]
@@ -44,6 +48,31 @@ DATABASES = {
     }
 }
 
+DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
+
+AUTH_USER_MODEL = "employees.Employee"
+
+AUTH_PASSWORD_VALIDATORS = [
+    {
+        "NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator",
+        "OPTIONS": {"user_attributes": ["username"]},
+    },
+    {"NAME": "employees.validators.UsernameInPasswordValidator"},
+    {
+        "NAME": "django.contrib.auth.password_validation.MinimumLengthValidator",
+        "OPTIONS": {"min_length": 12},
+    },
+    {"NAME": "django.contrib.auth.password_validation.CommonPasswordValidator"},
+]
+
+# How long an employee stays logged in after a login.
+session_lifetime_hours = os.environ.get("SESSION_LIFETIME_HOURS") or "12"
+if not session_lifetime_hours.isdecimal() or int(session_lifetime_hours) == 0:
+    raise ImproperlyConfigured(
+        "SESSION_LIFETIME_HOURS must be a whole number greater than zero."
+    )
+SESSION_LIFETIME = timedelta(hours=int(session_lifetime_hours))
+
 LANGUAGE_CODE = "en-us"
 TIME_ZONE = "UTC"
 USE_TZ = True
@@ -52,6 +81,6 @@ REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": [],
     "DEFAULT_PERMISSION_CLASSES": ["rest_framework.permissions.AllowAny"],
     "DEFAULT_RENDERER_CLASSES": ["rest_framework.renderers.JSONRenderer"],
-    # The default is AnonymousUser, which needs the auth app.
+    # A request without authentication has no employee.
     "UNAUTHENTICATED_USER": None,
 }
