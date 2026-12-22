@@ -48,6 +48,17 @@ DATABASES = {
     }
 }
 
+# Holds the login rate limit counters. In process memory: they reset on restart
+# and are not shared between processes.
+CACHES = {
+    "default": {
+        "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
+        # A full cache drops its least recently used entries. With the default of 300,
+        # a client could reset the counters by trying many usernames.
+        "OPTIONS": {"MAX_ENTRIES": 100_000},
+    }
+}
+
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 AUTH_USER_MODEL = "employees.Employee"
@@ -84,6 +95,9 @@ REST_FRAMEWORK = {
     ],
     "DEFAULT_PERMISSION_CLASSES": ["rest_framework.permissions.IsAuthenticated"],
     "DEFAULT_RENDERER_CLASSES": ["rest_framework.renderers.JSONRenderer"],
+    # Trust no proxy: a client can forge X-Forwarded-For to avoid the login rate
+    # limit. If the API runs behind proxies, set this to their number.
+    "NUM_PROXIES": 0,
     # A request without authentication has no employee.
     "UNAUTHENTICATED_USER": None,
 }

@@ -81,8 +81,22 @@ $session = Invoke-RestMethod http://127.0.0.1:8000/login -Method Post -ContentTy
 | Correct credentials | `200` with `token` and `expires_at` (UTC) |
 | Unknown username or wrong password | `401` |
 | Missing field | `400` |
+| Too many attempts | `429` |
 
 The token is shown only once: the database keeps only its hash. A session ends 12 hours after login; `SESSION_LIFETIME_HOURS` changes this. An employee can have several sessions at once.
+
+### Login rate limit
+
+- 5 attempts per minute for each pair of username and IP address. Letter case of the username does not matter.
+- 30 attempts per minute for each IP address, whatever the usernames.
+
+Successful attempts count too. Above a limit, the response is `429` with a body of the form `{"detail": "..."}`, even if the password is correct. The employee can try again after a minute at most; nobody is locked out permanently.
+
+The counters are in process memory. They reset when the server restarts and are not shared between processes, so each process counts separately.
+
+The API trusts no proxy and ignores the `X-Forwarded-For` header, because a client can forge it. **If the API runs behind a proxy, set `NUM_PROXIES` in `config/settings.py` to the number of trusted proxies.** Otherwise all clients share one IP address, and one limit.
+
+### HTTPS
 
 Passwords and tokens travel in requests as they are, so **outside a local machine the API must run behind HTTPS**.
 
