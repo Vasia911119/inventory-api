@@ -6,7 +6,7 @@ Read the login rate limit section of the spec (`.scratch/employee-auth/spec.md`)
 
 **Blocked by:** 01 (Create an employee and log in)
 
-**Status:** ready-for-agent
+**Status:** done
 
 - [ ] The sixth login attempt within a minute for the same username and IP address gives `429`, even with the correct password. Successful attempts count too.
 - [ ] A different letter case of the username counts as the same username.
