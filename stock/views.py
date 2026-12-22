@@ -1,5 +1,4 @@
 from django.db import transaction
-from django.db.models import Q, Sum
 from rest_framework import generics, status
 from rest_framework.exceptions import APIException
 from rest_framework.response import Response
@@ -10,6 +9,7 @@ from stock.serializers import (
     MovementSerializer,
     ProductSerializer,
     StockLevelSerializer,
+    format_quantity,
 )
 
 # Creating and changing a product takes the write lock before the SKU is checked
@@ -21,6 +21,11 @@ from stock.serializers import (
 class ProductHasMovements(APIException):
     status_code = status.HTTP_409_CONFLICT
     default_code = "product_has_movements"
+
+
+class InsufficientStock(APIException):
+    status_code = status.HTTP_409_CONFLICT
+    default_code = "insufficient_stock"
 
 
 class ProductList(generics.ListCreateAPIView):
@@ -62,26 +67,40 @@ class ProductDetail(generics.RetrieveUpdateDestroyAPIView):
         product.delete()
 
 
-class ReceiptCreate(APIView):
-    # The write lock keeps the product and its unit of measure unchanged until the
-    # movement is saved.
+class MovementCreate(APIView):
+    """Record a stock movement of the type that the subclass sets."""
+
+    type: Movement.Type
+
+    # The write lock keeps the product, its unit of measure and its stock level
+    # unchanged until the movement is saved.
     @transaction.atomic
     def post(self, request, pk):
         product = generics.get_object_or_404(Product, pk=pk)
         serializer = MovementSerializer(data=request.data, context={"product": product})
         serializer.is_valid(raise_exception=True)
-        serializer.save(
-            product=product, type=Movement.Type.RECEIPT, recorded_by=request.user
-        )
+        self.check_stock_level(product, serializer.validated_data["quantity"])
+        serializer.save(product=product, type=self.type, recorded_by=request.user)
         return Response(serializer.data, status=status.HTTP_201_CREATED)
+
+    def check_stock_level(self, product, quantity):
+        """Raise an exception if the stock level does not allow the movement."""
+
+
+class ReceiptCreate(MovementCreate):
+    type = Movement.Type.RECEIPT
+
+
+class WithdrawalCreate(MovementCreate):
+    type = Movement.Type.WITHDRAWAL
+
+    def check_stock_level(self, product, quantity):
+        stock_level = Product.objects.with_stock_level().get(pk=product.pk).stock_level
+        if quantity > stock_level:
+            available = format_quantity(stock_level)
+            raise InsufficientStock(f"Only {available} {product.unit} is available.")
 
 
 class StockLevelList(generics.ListAPIView):
-    queryset = Product.objects.annotate(
-        stock_level=Sum(
-            "movements__quantity",
-            filter=Q(movements__type=Movement.Type.RECEIPT),
-            default=0,
-        )
-    ).order_by("name", "id")
+    queryset = Product.objects.with_stock_level().order_by("name", "id")
     serializer_class = StockLevelSerializer

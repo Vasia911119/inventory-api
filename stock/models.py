@@ -3,6 +3,22 @@ from django.db import models
 from django.utils import timezone
 
 
+class ProductQuerySet(models.QuerySet):
+    def with_stock_level(self):
+        """Add `stock_level`: receipts minus withdrawals, in whole thousandths."""
+
+        def total(movement_type):
+            return models.Sum(
+                "movements__quantity",
+                filter=models.Q(movements__type=movement_type),
+                default=0,
+            )
+
+        return self.annotate(
+            stock_level=total(Movement.Type.RECEIPT) - total(Movement.Type.WITHDRAWAL)
+        )
+
+
 class Product(models.Model):
     class Unit(models.TextChoices):
         PIECE = "pcs"
@@ -14,6 +30,8 @@ class Product(models.Model):
     # Always stored in upper case: ProductSerializer normalizes it.
     sku = models.CharField(max_length=50, unique=True)
     unit = models.CharField(max_length=3, choices=Unit)
+
+    objects = ProductQuerySet.as_manager()
 
 
 class Movement(models.Model):

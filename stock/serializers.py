@@ -36,6 +36,10 @@ class ProductSerializer(serializers.ModelSerializer):
         return sku.upper()
 
 
+def format_quantity(thousandths):
+    return f"{Decimal(thousandths) / 1000:.3f}"
+
+
 class QuantityField(serializers.DecimalField):
     """A quantity, shown as a decimal and stored as whole thousandths (ADR-0004).
 
@@ -54,7 +58,7 @@ class QuantityField(serializers.DecimalField):
 
     def to_representation(self, thousandths):
         # Not limited to max_digits: a stock level can be larger than any quantity.
-        return f"{Decimal(thousandths) / 1000:.3f}"
+        return format_quantity(thousandths)
 
 
 class MovementSerializer(serializers.ModelSerializer):

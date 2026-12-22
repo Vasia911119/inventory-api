@@ -2,7 +2,7 @@
 
 Inventory management API for a small shop, built with Django, Django REST Framework and SQLite.
 
-Employees log in, keep a list of products, record receipts and see stock levels. Withdrawals and the history of stock movements are not available yet.
+Employees log in, keep a list of products, record receipts and withdrawals, and see stock levels. The history of stock movements is not available yet.
 
 Every endpoint except `GET /health` and `POST /login` requires a token. This is the default, so it also covers new endpoints.
 
@@ -200,7 +200,35 @@ The response is `201` with the stock movement:
 }
 ```
 
-The server sets the time (UTC) and takes the employee from the token; values sent by the client are ignored. Invalid data gives `400` with the errors of each field, and a product that does not exist gives `404`. A receipt cannot be changed or deleted.
+The server sets the time (UTC) and takes the employee from the token; values sent by the client are ignored. Invalid data gives `400` with the errors of each field, and a product that does not exist gives `404`. A receipt cannot be changed or deleted: see [Correct a mistake](#correct-a-mistake).
+
+## Record a withdrawal
+
+A withdrawal takes a quantity of a product out of the stock for any reason, such as a sale, damage or loss. Send it to `POST /products/{id}/withdrawals`:
+
+```powershell
+$body = @{ quantity = "0.5"; note = "Damaged" } | ConvertTo-Json
+Invoke-RestMethod "http://127.0.0.1:8000/products/$($product.id)/withdrawals" -Method Post -Headers $headers -ContentType "application/json; charset=utf-8" -Body ([Text.Encoding]::UTF8.GetBytes($body))
+```
+
+The fields, their rules and the responses are the same as for a receipt, but `type` is `withdrawal`.
+
+A withdrawal can take at most the stock level. A larger one gives `409` with the available quantity, and nothing is recorded:
+
+```json
+{"detail": "Only 1.250 kg is available."}
+```
+
+This also holds when two employees withdraw at the same moment: if there is enough for only one of them, the other gets `409`.
+
+## Correct a mistake
+
+Stock movements cannot be changed or deleted. To correct one, record a movement in the opposite direction, with a note that explains why:
+
+- If a receipt was too large, record a withdrawal of the difference. It cannot be larger than the stock level either.
+- If a withdrawal was too large, record a receipt of the difference.
+
+For example, if you recorded a receipt of 12.5 kg instead of 1.25 kg, withdraw 11.25 kg with the note `Correction: received 1.25 kg, not 12.5 kg`. The history keeps both the mistake and the correction. Only the note tells a correction apart from other movements.
 
 ## See stock levels
 
@@ -208,7 +236,7 @@ The server sets the time (UTC) and takes the employee from the token; values sen
 Invoke-RestMethod http://127.0.0.1:8000/stock-levels -Headers $headers
 ```
 
-`GET /stock-levels` returns `200` with all products, sorted by name. Each entry has the product's `id`, `name`, `sku` and `unit`, and its `stock_level`. A product without stock movements has the stock level `"0.000"`.
+`GET /stock-levels` returns `200` with all products, sorted by name. Each entry has the product's `id`, `name`, `sku` and `unit`, and its `stock_level`: all its receipts minus all its withdrawals. A product without stock movements has the stock level `"0.000"`.
 
 Quantities and stock levels in responses are always strings with three decimal places, so that a client does not round them.
 

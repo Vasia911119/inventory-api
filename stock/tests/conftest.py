@@ -29,3 +29,27 @@ def record_receipt(api):
         )
 
     return post
+
+
+@pytest.fixture
+def record_withdrawal(api):
+    def post(product, **fields):
+        return api.post(
+            f"/products/{product['id']}/withdrawals",
+            fields,
+            content_type="application/json",
+        )
+
+    return post
+
+
+@pytest.fixture
+def stock_level(api):
+    def get(product):
+        levels = {
+            entry["id"]: entry["stock_level"]
+            for entry in api.get("/stock-levels").json()
+        }
+        return levels[product["id"]]
+
+    return get
