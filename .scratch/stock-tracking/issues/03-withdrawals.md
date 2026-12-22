@@ -6,7 +6,7 @@ Read the spec (`.scratch/stock-tracking/spec.md`) and ADR-0004 first.
 
 **Blocked by:** 02 (Record receipts and see stock levels)
 
-**Status:** ready-for-agent
+**Status:** done
 
 - [ ] `POST /products/{id}/withdrawals` accepts the same fields as a receipt, follows the same rules, and returns `201` with the movement.
 - [ ] `GET /stock-levels` shows receipts minus withdrawals.
