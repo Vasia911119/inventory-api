@@ -34,3 +34,9 @@ def login(request):
     update_last_login(None, employee)
     session, token = Session.start(employee)
     return Response({"token": token, "expires_at": session.expires_at})
+
+
+@api_view(["POST"])
+def logout(request):
+    request.auth.delete()  # Only the current session.
+    return Response(status=status.HTTP_204_NO_CONTENT)

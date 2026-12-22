@@ -45,6 +45,10 @@ class Session(models.Model):
     token_hash = models.CharField(max_length=64, unique=True)
     expires_at = models.DateTimeField()
 
+    @staticmethod
+    def hash_token(token):
+        return hashlib.sha256(token.encode()).hexdigest()
+
     @classmethod
     @transaction.atomic
     def start(cls, employee):
@@ -58,7 +62,20 @@ class Session(models.Model):
         token = secrets.token_urlsafe(32)
         session = cls.objects.create(
             employee=employee,
-            token_hash=hashlib.sha256(token.encode()).hexdigest(),
+            token_hash=cls.hash_token(token),
             expires_at=now + settings.SESSION_LIFETIME,
         )
         return session, token
+
+    @classmethod
+    def find_active(cls, token):
+        """Return the session that the plain token gives access to, or None."""
+        return (
+            cls.objects.select_related("employee")
+            .filter(
+                token_hash=cls.hash_token(token),
+                expires_at__gt=timezone.now(),
+                employee__is_active=True,
+            )
+            .first()
+        )

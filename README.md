@@ -2,7 +2,9 @@
 
 Inventory management API for a small shop, built with Django, Django REST Framework and SQLite.
 
-Employees can log in, but there are no inventory features yet. The endpoints are `GET /health` and `POST /login`.
+Employees can log in and log out, but there are no inventory features yet. The endpoints are `GET /health`, `POST /login` and `POST /logout`.
+
+Every endpoint except `GET /health` and `POST /login` requires a token. This is the default, so it also covers new endpoints.
 
 ## Setup
 
@@ -69,8 +71,10 @@ Send the username and password to `POST /login`. This example asks for them, so 
 ```powershell
 $employee = (Get-Credential).GetNetworkCredential()
 $body = @{ username = $employee.UserName; password = $employee.Password } | ConvertTo-Json
-Invoke-RestMethod http://127.0.0.1:8000/login -Method Post -ContentType "application/json; charset=utf-8" -Body ([Text.Encoding]::UTF8.GetBytes($body))
+$session = Invoke-RestMethod http://127.0.0.1:8000/login -Method Post -ContentType "application/json; charset=utf-8" -Body ([Text.Encoding]::UTF8.GetBytes($body))
 ```
+
+`$session` now holds the response, and the examples below use its token.
 
 | Case | Response |
 | --- | --- |
@@ -78,9 +82,27 @@ Invoke-RestMethod http://127.0.0.1:8000/login -Method Post -ContentType "applica
 | Unknown username or wrong password | `401` |
 | Missing field | `400` |
 
-The token is shown only once: the database keeps only its hash. A session ends 12 hours after login; `SESSION_LIFETIME_HOURS` changes this. An employee can have several sessions at once. No endpoint accepts the token yet.
+The token is shown only once: the database keeps only its hash. A session ends 12 hours after login; `SESSION_LIFETIME_HOURS` changes this. An employee can have several sessions at once.
 
 Passwords and tokens travel in requests as they are, so **outside a local machine the API must run behind HTTPS**.
+
+## Send the token
+
+Send the token in the `Authorization` header of every request that requires it, as `Bearer <token>`:
+
+```powershell
+$headers = @{ Authorization = "Bearer $($session.token)" }
+```
+
+A missing, invalid or expired token gives `401` with the header `WWW-Authenticate: Bearer` and a body of the form `{"detail": "..."}`. The employee must then log in again.
+
+## Log out
+
+```powershell
+Invoke-RestMethod http://127.0.0.1:8000/logout -Method Post -Headers $headers
+```
+
+`POST /logout` returns `204`, and the token stops working at once. The employee's other sessions keep working.
 
 ## Test and lint
 
