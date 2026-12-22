@@ -6,7 +6,7 @@ Read the spec (`.scratch/employee-auth/spec.md`) and ADR-0003 first.
 
 **Blocked by:** 01 (Create an employee and log in)
 
-**Status:** ready-for-agent
+**Status:** done
 
 - [ ] Token authentication and "authenticated only" are the framework-wide defaults. Health and login opt out explicitly.
 - [ ] Every authenticated request checks that the session exists, has not expired, and belongs to an active employee.
