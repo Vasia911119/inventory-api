@@ -2,7 +2,7 @@
 
 Inventory management API for a small shop, built with Django, Django REST Framework and SQLite.
 
-Employees can log in and log out, but there are no inventory features yet. The endpoints are `GET /health`, `POST /login` and `POST /logout`.
+Employees log in and keep a list of products. Stock movements and stock levels are not available yet.
 
 Every endpoint except `GET /health` and `POST /login` requires a token. This is the default, so it also covers new endpoints.
 
@@ -144,6 +144,34 @@ $headers = @{ Authorization = "Bearer $($session.token)" }
 ```
 
 A missing, invalid or expired token gives `401` with the header `WWW-Authenticate: Bearer` and a body of the form `{"detail": "..."}`. The employee must then log in again.
+
+## Manage products
+
+A product has an `id`, a `name`, an `sku` and a `unit` (unit of measure). All requests need the token.
+
+| Request | Success |
+| --- | --- |
+| `GET /products` | `200` with all products, sorted by name |
+| `POST /products` | `201` with the new product |
+| `GET /products/{id}` | `200` with the product |
+| `PATCH /products/{id}` | `200` with the changed product; send only the fields to change |
+| `DELETE /products/{id}` | `204` |
+
+This example creates a product and then changes its name:
+
+```powershell
+$body = @{ name = "Flour"; sku = "FL-1"; unit = "kg" } | ConvertTo-Json
+$product = Invoke-RestMethod http://127.0.0.1:8000/products -Method Post -Headers $headers -ContentType "application/json; charset=utf-8" -Body ([Text.Encoding]::UTF8.GetBytes($body))
+
+$body = @{ name = "Rye flour" } | ConvertTo-Json
+Invoke-RestMethod "http://127.0.0.1:8000/products/$($product.id)" -Method Patch -Headers $headers -ContentType "application/json; charset=utf-8" -Body ([Text.Encoding]::UTF8.GetBytes($body))
+```
+
+- `name` has at most 200 characters. Two products can have the same name.
+- `sku` has at most 50 characters: Latin letters, digits, `.`, `_`, `-` and `/`. It is stored in upper case, without spaces around it. Each product has its own SKU, and letter case does not matter.
+- `unit` is `pcs`, `kg`, `l` or `m`.
+
+Invalid data, including an SKU that is already taken, gives `400` with the errors of each field, and nothing changes. A product that does not exist gives `404`.
 
 ## Log out
 

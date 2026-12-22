@@ -32,6 +32,7 @@ INSTALLED_APPS = [
     "django.contrib.contenttypes",
     "rest_framework",
     "health",
+    "stock",
 ]
 
 MIDDLEWARE = [
@@ -45,6 +46,9 @@ DATABASES = {
     "default": {
         "ENGINE": "django.db.backends.sqlite3",
         "NAME": BASE_DIR / (os.environ.get("DATABASE_PATH") or "db.sqlite3"),
+        # Every transaction takes the write lock at the start, so that what it reads
+        # cannot change before it writes.
+        "OPTIONS": {"transaction_mode": "IMMEDIATE"},
     }
 }
 
