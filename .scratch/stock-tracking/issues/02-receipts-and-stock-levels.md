@@ -6,7 +6,7 @@ Read the spec (`.scratch/stock-tracking/spec.md`) and ADR-0004 first.
 
 **Blocked by:** 01 (Manage products)
 
-**Status:** ready-for-agent
+**Status:** done
 
 - [ ] `POST /products/{id}/receipts` with `quantity` and an optional `note` returns `201` with `id`, `type`, `quantity`, `note`, `recorded_at` (UTC) and `recorded_by`.
 - [ ] `recorded_by` is the username of the employee who sent the request. An author or time sent by the client has no effect.
