@@ -6,7 +6,7 @@ Read the spec (`.scratch/stock-tracking/spec.md`) first.
 
 **Blocked by:** `.scratch/employee-auth/issues/02-closed-by-default.md` (Require authentication by default and log out)
 
-**Status:** ready-for-agent
+**Status:** done
 
 - [ ] `POST /products` creates a product and returns `201` with `id`, `name`, `sku` and `unit`.
 - [ ] A missing or empty name, or one longer than 200 characters, gives `400`. Two products can have the same name.
