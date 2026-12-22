@@ -6,7 +6,7 @@ Read the spec (`.scratch/stock-tracking/spec.md`) and ADR-0004 first.
 
 **Blocked by:** 03 (Record withdrawals), `.scratch/employee-auth/issues/04-manage-employees.md` (Change a password, deactivate and activate an employee)
 
-**Status:** ready-for-agent
+**Status:** done
 
 - [ ] `GET /products/{id}/movements` returns the receipts and withdrawals of that product only, newest first. Movements recorded at the same time have a stable order.
 - [ ] Each movement has `id`, `type`, `quantity`, `note`, `recorded_at` (UTC) and `recorded_by`.
