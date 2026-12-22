@@ -2,7 +2,7 @@
 
 Inventory management API for a small shop, built with Django, Django REST Framework and SQLite.
 
-Employees log in, keep a list of products, record receipts and withdrawals, and see stock levels. The history of stock movements is not available yet.
+Employees log in, keep a list of products, record receipts and withdrawals, and see stock levels and the history of stock movements.
 
 Every endpoint except `GET /health` and `POST /login` requires a token. This is the default, so it also covers new endpoints.
 
@@ -239,6 +239,40 @@ Invoke-RestMethod http://127.0.0.1:8000/stock-levels -Headers $headers
 `GET /stock-levels` returns `200` with all products, sorted by name. Each entry has the product's `id`, `name`, `sku` and `unit`, and its `stock_level`: all its receipts minus all its withdrawals. A product without stock movements has the stock level `"0.000"`.
 
 Quantities and stock levels in responses are always strings with three decimal places, so that a client does not round them.
+
+## See the movement history
+
+```powershell
+Invoke-RestMethod "http://127.0.0.1:8000/products/$($product.id)/movements" -Headers $headers
+```
+
+`GET /products/{id}/movements` returns `200` with the receipts and withdrawals of one product, newest first. The history comes in pages of 50. Add `?page=2` to the address to get the second page:
+
+```json
+{
+  "count": 51,
+  "next": null,
+  "previous": "http://127.0.0.1:8000/products/1/movements",
+  "results": [
+    {
+      "id": 1,
+      "type": "receipt",
+      "quantity": "1.250",
+      "note": "From the mill",
+      "recorded_at": "2026-01-15T09:30:00.123456Z",
+      "recorded_by": "anna"
+    }
+  ]
+}
+```
+
+- `count` is the number of all movements of the product.
+- `next` and `previous` are the addresses of the neighboring pages, or `null` if there is none.
+- `recorded_by` is the employee's username. It stays in the history after the employee is deactivated.
+
+If a movement is recorded while you go through the pages, the older ones shift by one, so the next page can repeat a movement that you have already seen.
+
+A product without movements gives an empty `results`. A product or a page that does not exist gives `404`.
 
 ## Log out
 

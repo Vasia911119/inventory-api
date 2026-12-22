@@ -1,6 +1,7 @@
 from django.db import transaction
 from rest_framework import generics, status
 from rest_framework.exceptions import APIException
+from rest_framework.pagination import PageNumberPagination
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
@@ -99,6 +100,24 @@ class WithdrawalCreate(MovementCreate):
         if quantity > stock_level:
             available = format_quantity(stock_level)
             raise InsufficientStock(f"Only {available} {product.unit} is available.")
+
+
+class MovementHistoryPagination(PageNumberPagination):
+    page_size = 50
+
+
+class MovementHistory(generics.ListAPIView):
+    """The stock movements of one product, newest first."""
+
+    serializer_class = MovementSerializer
+    pagination_class = MovementHistoryPagination
+
+    def get_queryset(self):
+        product = generics.get_object_or_404(Product, pk=self.kwargs["pk"])
+        # Movements recorded at the same time are ordered by ID.
+        return product.movements.select_related("recorded_by").order_by(
+            "-recorded_at", "-id"
+        )
 
 
 class StockLevelList(generics.ListAPIView):

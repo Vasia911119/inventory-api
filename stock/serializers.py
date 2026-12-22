@@ -62,7 +62,7 @@ class QuantityField(serializers.DecimalField):
 
 
 class MovementSerializer(serializers.ModelSerializer):
-    """Needs the product of the movement as `product` in the context."""
+    """To validate input, needs the product of the movement as `product` in the context."""
 
     quantity = QuantityField(min_value=Decimal("0.001"), max_value=1_000_000)
     recorded_by = serializers.CharField(source="recorded_by.username", read_only=True)
