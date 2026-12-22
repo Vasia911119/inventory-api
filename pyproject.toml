@@ -1,0 +1,6 @@
+[tool.pytest.ini_options]
+# --ds takes priority over a DJANGO_SETTINGS_MODULE environment variable.
+addopts = "--ds=config.settings_test"
+
+[tool.ruff]
+target-version = "py313"
