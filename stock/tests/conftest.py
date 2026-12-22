@@ -17,3 +17,15 @@ def create_product(api):
         return api.post("/products", data, content_type="application/json")
 
     return post
+
+
+@pytest.fixture
+def record_receipt(api):
+    def post(product, **fields):
+        return api.post(
+            f"/products/{product['id']}/receipts",
+            fields,
+            content_type="application/json",
+        )
+
+    return post

@@ -188,6 +188,63 @@ def test_deleted_product_is_gone(api, create_product):
     assert api.get("/products").json() == [kept]
 
 
+def test_product_with_movements_cannot_be_deleted(api, create_product, record_receipt):
+    product = create_product().json()
+    record_receipt(product, quantity="1.5")
+
+    response = api.delete(f"/products/{product['id']}")
+
+    assert response.status_code == 409
+    assert response.json().keys() == {"detail"}
+    assert api.get("/stock-levels").json() == [{**product, "stock_level": "1.500"}]
+
+
+def test_unit_of_a_product_with_movements_cannot_change(
+    api, create_product, record_receipt
+):
+    product = create_product(name="Flour", unit="kg").json()
+    record_receipt(product, quantity=1)
+    url = f"/products/{product['id']}"
+
+    # The valid name must not be saved either.
+    response = api.patch(
+        url, {"name": "Rye flour", "unit": "l"}, content_type="application/json"
+    )
+
+    assert response.status_code == 409
+    assert response.json().keys() == {"detail"}
+    assert api.get(url).json() == product
+
+
+def test_name_and_sku_of_a_product_with_movements_can_change(
+    api, create_product, record_receipt
+):
+    product = create_product(name="Flour", sku="FL-1", unit="kg").json()
+    record_receipt(product, quantity=1)
+
+    # The same unit is not a change.
+    change = {"name": "Rye flour", "sku": "RF-1", "unit": "kg"}
+    response = api.patch(
+        f"/products/{product['id']}", change, content_type="application/json"
+    )
+
+    assert response.status_code == 200
+    assert response.json() == {**product, **change}
+
+
+def test_movements_of_another_product_do_not_matter(
+    api, create_product, record_receipt
+):
+    record_receipt(create_product(sku="FL-1").json(), quantity=1)
+    other = create_product(sku="FL-2", unit="kg").json()
+    url = f"/products/{other['id']}"
+
+    response = api.patch(url, {"unit": "l"}, content_type="application/json")
+
+    assert response.status_code == 200
+    assert api.delete(url).status_code == 204
+
+
 # The second ID does not fit into the database column.
 @pytest.mark.parametrize("product_id", [1, 10**30])
 @pytest.mark.parametrize("method", ["get", "patch", "delete"])

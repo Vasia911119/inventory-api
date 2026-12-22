@@ -2,7 +2,7 @@
 
 Inventory management API for a small shop, built with Django, Django REST Framework and SQLite.
 
-Employees log in and keep a list of products. Stock movements and stock levels are not available yet.
+Employees log in, keep a list of products, record receipts and see stock levels. Withdrawals and the history of stock movements are not available yet.
 
 Every endpoint except `GET /health` and `POST /login` requires a token. This is the default, so it also covers new endpoints.
 
@@ -169,9 +169,48 @@ Invoke-RestMethod "http://127.0.0.1:8000/products/$($product.id)" -Method Patch 
 
 - `name` has at most 200 characters. Two products can have the same name.
 - `sku` has at most 50 characters: Latin letters, digits, `.`, `_`, `-` and `/`. It is stored in upper case, without spaces around it. Each product has its own SKU, and letter case does not matter.
-- `unit` is `pcs`, `kg`, `l` or `m`.
+- `unit` is `pcs`, `kg`, `l` or `m`. It cannot change once the product has stock movements.
 
 Invalid data, including an SKU that is already taken, gives `400` with the errors of each field, and nothing changes. A product that does not exist gives `404`.
+
+A product that has stock movements cannot be deleted. Deleting it or changing its unit gives `409` with a body of the form `{"detail": "..."}`, and nothing changes. Its name and SKU can still change.
+
+## Record a receipt
+
+A receipt adds a quantity of a product to the stock. Send it to `POST /products/{id}/receipts`:
+
+```powershell
+$body = @{ quantity = "1.25"; note = "From the mill" } | ConvertTo-Json
+Invoke-RestMethod "http://127.0.0.1:8000/products/$($product.id)/receipts" -Method Post -Headers $headers -ContentType "application/json; charset=utf-8" -Body ([Text.Encoding]::UTF8.GetBytes($body))
+```
+
+- `quantity` is a string or a number, greater than zero and at most 1,000,000, with at most three decimal places. For a product measured in `pcs` it must be whole.
+- `note` is optional and has at most 200 characters.
+
+The response is `201` with the stock movement:
+
+```json
+{
+  "id": 1,
+  "type": "receipt",
+  "quantity": "1.250",
+  "note": "From the mill",
+  "recorded_at": "2026-01-15T09:30:00.123456Z",
+  "recorded_by": "anna"
+}
+```
+
+The server sets the time (UTC) and takes the employee from the token; values sent by the client are ignored. Invalid data gives `400` with the errors of each field, and a product that does not exist gives `404`. A receipt cannot be changed or deleted.
+
+## See stock levels
+
+```powershell
+Invoke-RestMethod http://127.0.0.1:8000/stock-levels -Headers $headers
+```
+
+`GET /stock-levels` returns `200` with all products, sorted by name. Each entry has the product's `id`, `name`, `sku` and `unit`, and its `stock_level`. A product without stock movements has the stock level `"0.000"`.
+
+Quantities and stock levels in responses are always strings with three decimal places, so that a client does not round them.
 
 ## Log out
 
